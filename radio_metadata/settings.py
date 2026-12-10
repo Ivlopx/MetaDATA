@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, 
     QPushButton, QScrollArea, QSpinBox, QStackedWidget, QVBoxLayout, QWidget)
 
 from .output_files import OutputFilesWidget
-from .config import Config
+from .config import Config, RADIOBOSS_ARTIST_SEPARATORS
 from .source_settings import SourceSettings
 from .folder_settings import FolderSettings
 from .credentials import CredentialError, MemoryCredentials, secret_id
@@ -214,6 +214,12 @@ class SettingsDialog(QDialog):
         secret(rb, 'radioboss', 'Contraseña')
         probe(rb, 'RadioBOSS')
         note(rb, 'Activa el control remoto por HTTP en RadioBOSS. La consulta y prioridad se activan en Fuentes. La prueba consulta el estado; no controla su reproducción.')
+        separator = QComboBox()
+        for value, label in RADIOBOSS_ARTIST_SEPARATORS.items():
+            separator.addItem(label, value)
+        separator.setCurrentIndex(separator.findData(config.radioboss_artist_separator))
+        self.fields['radioboss_artist_separator'] = separator
+        rb.addRow('Separador de artistas', separator)
 
         rules = section('Reglas')
         number(rules, 'history_visible_limit', 'Canciones visibles en historial', 10, 1000)
@@ -466,7 +472,9 @@ class SettingsDialog(QDialog):
             elif isinstance(field, QCheckBox):
                 values[key] = field.isChecked()
             elif isinstance(field, QComboBox):
-                values[key] = field.currentData() if key in ('theme', 'priority', 'encoder_format', 'encoder_sample_rate', 'statistics_format') else field.currentText()
+                values[key] = field.currentData() if key in (
+                    'theme', 'priority', 'encoder_format', 'encoder_sample_rate',
+                    'statistics_format', 'radioboss_artist_separator') else field.currentText()
             elif isinstance(field, QSpinBox):
                 values[key] = field.value()
             else:

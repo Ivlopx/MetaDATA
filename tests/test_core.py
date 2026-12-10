@@ -90,6 +90,22 @@ class AdapterTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             parse_playback(b"<Error/>")
 
+    def test_radioboss_normalizes_only_spaced_artist_separators(self):
+        playback = xml().replace(b'ARTIST="A" TITLE="B"',
+                                 b'ARTIST="AC/DC / Artista 2  /  Artista 3" TITLE="Cara A / Cara B"')
+        track = parse_playback(playback)
+        self.assertEqual(track.artist, "AC/DC, Artista 2, Artista 3")
+        self.assertEqual(track.title, "Cara A / Cara B")
+        for separator in (", ", " / ", " & ", "; "):
+            with self.subTest(separator=separator):
+                source = RadioBossSource(Config(music_folders=[r"C:\Musica"],
+                                               radioboss_artist_separator=separator))
+                tags = b'<TagInfo><File TypeIdentifier="music"/></TagInfo>'
+                with patch.object(source, "_request", side_effect=[playback, tags, playback]):
+                    track = asyncio.run(source.poll())
+                self.assertEqual(track.artist, separator.join(("AC/DC", "Artista 2", "Artista 3")))
+                self.assertEqual(track.title, "Cara A / Cara B")
+
     def test_xml_entities_rejected(self):
         with self.assertRaises(Exception):
             parse_playback(b'<!DOCTYPE a [<!ENTITY e SYSTEM "file:///etc/passwd">]><Info>&e;</Info>')

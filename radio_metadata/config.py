@@ -6,6 +6,14 @@ import tempfile
 from urllib.parse import urlsplit
 
 
+RADIOBOSS_ARTIST_SEPARATORS = {
+    ", ": "Coma (,)",
+    " / ": "Diagonal (/)",
+    " & ": "Ampersand (&)",
+    "; ": "Punto y coma (;)",
+}
+
+
 def atomic_write(path: Path, data: bytes):
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, name = tempfile.mkstemp(dir=path.parent, prefix=".radio-")
@@ -51,6 +59,7 @@ class Config:
     radioboss_url: str = "http://127.0.0.1:9001/"
     radioboss_user: str = ""
     radioboss_password_env: str = "RADIOBOSS_PASSWORD"
+    radioboss_artist_separator: str = ", "
     spotify_enabled: bool = True
     spotify_app_id_contains: str = "spotify"
     spotify_publish: bool = False
@@ -236,6 +245,8 @@ class Config:
             if not getattr(self, key).strip() or any(ord(c) < 32 for c in getattr(self, key)):
                 raise ValueError(f"{key}: escribe una sola línea no vacía")
         self._url(self.radioboss_url)
+        if self.radioboss_artist_separator not in RADIOBOSS_ARTIST_SEPARATORS:
+            raise ValueError("Separador de artistas de RadioBOSS inválido")
         if not self.spotify_app_id_contains.strip():
             raise ValueError("El identificador de Spotify no puede estar vacío")
         for target in self.icecast_targets:

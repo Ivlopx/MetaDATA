@@ -254,14 +254,19 @@ class GuiTests(unittest.TestCase):
             self.assertNotIn('Monitoreo', dialog.page_names)
             self.assertNotIn('Carátulas', dialog.page_names)
             self.assertNotIn('stream_url', dialog.fields)
+            separator = dialog.fields['radioboss_artist_separator']
+            self.assertEqual(separator.currentData(), ', ')
+            separator.setCurrentIndex(separator.findData(' & '))
             dialog.save()
             saved = store.load()
             self.assertEqual(saved.title_format, '{title} | {artist}')
+            self.assertEqual(saved.radioboss_artist_separator, ' & ')
             self.assertFalse(saved.audio_monitor_enabled)
             self.assertFalse(saved.local_server_enabled)
             reopened = SettingsDialog(saved, store=store, credentials=MemoryCredentials())
             self.assertEqual(reopened.title_presets.currentIndex(), 4)
             self.assertEqual(reopened.fields['title_format'].text(), '{title} | {artist}')
+            self.assertEqual(reopened.fields['radioboss_artist_separator'].currentData(), ' & ')
 
     def test_embedded_settings_single_export_widget_save_discard_and_navigation(self):
         from PySide6.QtWidgets import QApplication

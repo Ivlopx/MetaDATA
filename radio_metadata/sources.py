@@ -4,6 +4,7 @@ from .credentials import read_secret, secret_id
 import asyncio
 import base64
 import os
+import re
 import sys
 from dataclasses import replace
 from typing import Protocol
@@ -30,7 +31,7 @@ class Source(Protocol):
     async def poll(self) -> Snapshot: ...
 
 
-def parse_playback(xml: bytes) -> Snapshot:
+def parse_playback(xml: bytes, artist_separator: str = ", ") -> Snapshot:
     if len(xml) > MAX_XML:
         raise ValueError("Respuesta demasiado grande")
     root = ET.fromstring(xml)
@@ -41,7 +42,8 @@ def parse_playback(xml: bytes) -> Snapshot:
     # Documented values: play, pause, stop; unknown state fails closed.
     playing = playback.get("state", "").casefold() == "play"
     attrs = track.attrib if track is not None else {}
-    return Snapshot("radioboss", playing, attrs.get("ARTIST", ""), attrs.get("TITLE", ""),
+    artist = re.sub(r"\s+/\s+", artist_separator, attrs.get("ARTIST", ""))
+    return Snapshot("radioboss", playing, artist, attrs.get("TITLE", ""),
                     attrs.get("FILENAME", ""), album=attrs.get("ALBUM", ""),
                     year=attrs.get("YEAR", ""), genre=attrs.get("GENRE", ""),
                     duration_ms=nonnegative_int(playback.get("len")),
@@ -72,7 +74,8 @@ class RadioBossSource:
                 return bytes(data)
 
     async def _poll(self):
-        current = parse_playback(await self._request(action="playbackinfo"))
+        artist_separator = self.config.radioboss_artist_separator
+        current = parse_playback(await self._request(action="playbackinfo"), artist_separator)
         if not current.playing or not current.filename:
             return current
         if not folder_allowed(current.filename, self.config):
@@ -82,7 +85,7 @@ class RadioBossSource:
         if file is None:
             raise ValueError("readtag no devolvió File")
         # Recheck the track after fetching tags; don't attach artwork from a previous song.
-        check = parse_playback(await self._request(action="playbackinfo"))
+        check = parse_playback(await self._request(action="playbackinfo"), artist_separator)
         if (check.filename, check.artist, check.title, check.playing) != (current.filename, current.artist, current.title, True):
             return Snapshot(self.name, error="Cambio de pista; esperando siguiente lectura")
         art = b""
